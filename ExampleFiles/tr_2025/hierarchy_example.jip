@@ -1,0 +1,240 @@
+## ___CUBE_3pass_fix_nested.nom
+##
+##  Demonstrates deep group nesting and surface/transform inheritance
+##  with properly resolved nested vertex paths for connecting meshes.
+#
+
+#### Some Surface colors #############################
+
+surface M  color  (0.8 0   0.8) endsurface   # Magenta
+surface Z  color  (0.8 0   0.5) endsurface   # Zinnober
+surface R  color  (0.9 0   0  ) endsurface   # Red
+surface O  color  (0.8 0.5 0  ) endsurface   # Orange
+surface Y  color  (0.8 0.8 0  ) endsurface   # Yellow
+surface L  color  (0.6 0.8 0  ) endsurface   # Lime
+surface G  color  (0   0.6 0  ) endsurface   # Green
+surface A  color  (0   0.9 0.7) endsurface   # Aqua
+surface C  color  (0   0.8 0.8) endsurface   # Cyan
+surface U  color  (0   0.6 0.9) endsurface   # Uniform
+surface B  color  (0   0.2 0.6) endsurface   # Blue
+surface V  color  (0.3 0   0.8) endsurface   # Violet
+surface P  color  (0.6 0   0.7) endsurface   # Purple
+
+surface W  color  (1   1   1  ) endsurface   # White
+surface S  color  (0.7 0.7 0.7) endsurface   # Snow
+surface D  color  (0.4 0.4 0.4) endsurface   # Dark
+surface K  color  (0   0   0  ) endsurface   # blacK
+
+
+######  Coordinate system  #############################
+
+point ooo (0 0 0) endpoint
+point xoo (1 0 0) endpoint
+point oyo (0 1 0) endpoint
+point ooz (0 0 1) endpoint
+
+polyline xax ( ooo xoo ) endpolyline
+polyline yax ( ooo oyo ) endpolyline
+polyline zax ( ooo ooz ) endpolyline
+
+group coord_axes
+    instance ixax xax  surface R  endinstance
+    instance iyax yax    endinstance
+    instance izax zax  surface G  endinstance
+endgroup
+
+instance ica2  coord_axes  surface B endinstance
+
+
+####################  Scaffolding Params  ##########################
+
+bank p
+    set  tip      0.5   0.1  0.9  0.01   # tip of cuboid
+    set  rad      0.36  0.2  0.6  0.01   # rad width
+    set  radl     0.48  0.2  0.6  0.01   # rad-length
+
+    set  tri      0.9  0.1  1.0  0.01   # size of junction triangle     
+    set  tht      1.5   1.0  2.0  0.01   # height of junction triangle
+    set  len      0.8   0.5  2.0  0.01   # length of branch segments
+
+    set  twst    30  -90   90    1
+
+    set  prot     0 -180  180    1    # prism rotation  -- affects 4-fold symmetry !
+    set  aziY     0 -180  180    1
+    set  aziO  -120 -180  180    1
+    set  aziL   120 -180  180    1
+ 
+   list ( tip  rad  radl    tri  tht len  twst  prot  aziY  aziO   aziL )
+endbank
+
+###############################################################################
+
+## for 3-way junctions:
+point aabc  ( {expr $p.tht +$p.tri} {expr $p.tht} {expr $p.tht} )  endpoint
+point abbc  ( {expr $p.tht} {expr $p.tht +$p.tri} {expr $p.tht} )  endpoint 
+point abcc  ( {expr $p.tht} {expr $p.tht} {expr $p.tht +$p.tri} )  endpoint 
+
+mesh junct
+  face ftj  ( .abcc .abbc .aabc )   endface
+endmesh
+
+## Level 1 Junction Sub-Groups (Inheriting Surface Color per Opposite Pair)
+group jct_pair_U
+  instance ij0  junct                      endinstance
+  instance ij7  junct  rotate(1 -1 0)(180) endinstance
+endgroup
+
+group jct_pair_Y
+  instance ij1  junct  rotate(1 0 0)(180)  endinstance
+  instance ij5  junct  rotate(0 1 0)(-90)  endinstance
+endgroup
+
+group jct_pair_G
+  instance ij2  junct  rotate(0 1 0)(180)  endinstance
+  instance ij6  junct  rotate(0 0 1)(-90)  endinstance
+endgroup
+
+group jct_pair_R
+  instance ij3  junct  rotate(0 0 1)(180)  endinstance
+  instance ij4  junct  rotate(1 0 0)(-90)  endinstance
+endgroup
+
+## Level 2 Junction Master Group
+group junctions
+  instance g_jU  jct_pair_U  surface U  endinstance
+  instance g_jY  jct_pair_Y  surface Y  endinstance
+  instance g_jG  jct_pair_G  surface G  endinstance
+  instance g_jR  jct_pair_R  surface R  endinstance
+endgroup
+
+instance ijct   junctions    endinstance
+
+
+###################################   "cuboid" corners   ################################
+
+point xyz  ( {expr  $p.tip+2} {expr  $p.tip+2}  {expr  $p.tip+2} )  endpoint
+point xyc  ( {expr  $p.rad+2} {expr  $p.rad+2}  {expr -$p.radl+2})  endpoint
+point xbz  ( {expr  $p.rad+2} {expr -$p.radl+2} {expr  $p.rad+2} )  endpoint
+point ayz  ( {expr -$p.radl+2} {expr  $p.rad+2} {expr  $p.rad+2} )  endpoint
+
+mesh quad
+  face fy  ( xyz .xyc  .abbc  .ayz )   endface
+  sharp 9  ( xyz .xyc  )  endsharp
+  sharp 9  ( xyz .ayz  )  endsharp
+endmesh
+
+
+####################  Straight 3-sided prism branches  ############### 
+
+point s1  ( 0.483  -0.129   0 )  endpoint
+point s2  (-0.129   0.483   0 )  endpoint
+
+polyline  side  (s1 s2)  endpolyline
+
+## Group the 3 cross-section rails so surface S is inherited once
+group rib_rails
+  instance isb  side  rotate(0 0 1)({expr -$p.twst})  translate(0 0 {expr -$p.len})  endinstance
+  instance ism  side  rotate(0 0 1)(  0)                                             endinstance
+  instance ist  side  rotate(0 0 1)({expr  $p.twst})  translate(0 0 {expr  $p.len})  endinstance
+endgroup
+
+instance irails  rib_rails  surface S  endinstance
+
+mesh rib
+  face rb ( .irails.isb.s1 .irails.isb.s2 .irails.ism.s2 .irails.ism.s1 ) endface
+  face rt ( .irails.ism.s1 .irails.ism.s2 .irails.ist.s2 .irails.ist.s1 ) endface
+  sharp 9  ( .irails.isb.s1 .irails.ism.s1 .irails.ist.s1 )  endsharp
+  sharp 9  ( .irails.isb.s2 .irails.ism.s2 .irails.ist.s2 )  endsharp
+endmesh
+
+
+######   Level 1 Group: 3-segment rib structure (No surface assigned -> inherits from parent)  ########
+group rib3
+  instance ibY  rib    rotate(0 0 1)({expr  $p.prot +$p.aziY})   translate(2 2 0)                    endinstance
+  instance ibO  rib    rotate(0 0 1)({expr -$p.prot +$p.aziO})   translate(2 2 0)  rotate(1 0 0)(-90) endinstance
+  instance ibL  rib    rotate(0 0 1)({expr -$p.prot +$p.aziL})   translate(2 2 0)  rotate(0 1 0)(-90) endinstance
+
+  instance ipL quad                         endinstance
+  instance ipO quad    rotate(1 1 0)(180)   endinstance
+endgroup
+
+
+#######   Base Prototype (ir0) for Vertex Reference   ###############################
+instance ir0  rib3  surface Y  endinstance
+
+## Note: Because rib references .irails.isb.s1, its flattened vertex name inside ibL/ibY/ibO is _irails_isb_s1
+mesh conn 
+  face new0 ( .ir0.ibL._irails_isb_s2 .ir0.ibL._irails_isb_s1 .ir0.ipL.ayz .ijct.g_jU.ij0.abbc ) endface
+   sharp 9  ( .ir0.ibL._irails_isb_s1  .ir0.ipL.ayz ) endsharp
+   sharp 9  ( .ir0.ibL._irails_isb_s2  .ijct.g_jU.ij0.abbc ) endsharp
+
+  face new1 ( .ir0.ibY._irails_ist_s1 .ir0.ibY._irails_ist_s2 .ijct.g_jU.ij0.abbc .ir0.ipL.xyc ) endface
+   sharp 9  ( .ir0.ibY._irails_ist_s2  .ijct.g_jU.ij0.abbc ) endsharp
+   sharp 9  ( .ir0.ibY._irails_ist_s1  .ir0.ipL.xyc ) endsharp
+
+  face new2 ( .ir0.ibY._irails_isb_s1 .ijct.g_jR.ij4.aabc .ir0.ipO.xyc .ir0.ibY._irails_isb_s2 ) endface
+   sharp 9  ( .ir0.ibY._irails_isb_s1  .ijct.g_jR.ij4.aabc ) endsharp
+   sharp 9  ( .ir0.ibY._irails_isb_s2  .ir0.ipO.xyc   ) endsharp
+
+  face new3 ( .ir0.ibL._irails_ist_s1 .ir0.ibL._irails_ist_s2 .ijct.g_jY.ij5.aabc .ijct.g_jY.ij5.abbc ) endface 
+   sharp 9  ( .ir0.ibL._irails_ist_s2  .ijct.g_jY.ij5.aabc ) endsharp
+   sharp 9  ( .ir0.ibL._irails_ist_s1  .ijct.g_jY.ij5.abbc ) endsharp
+
+  face new4 ( .ir0.ibO._irails_ist_s2 .ir0.ipO.ayz .ijct.g_jR.ij4.aabc  .ir0.ibO._irails_ist_s1 ) endface
+   sharp 9  ( .ir0.ibO._irails_ist_s2  .ir0.ipO.ayz   ) endsharp
+   sharp 9  ( .ir0.ibO._irails_ist_s1  .ijct.g_jR.ij4.aabc ) endsharp
+
+  face new5 ( .ir0.ibO._irails_isb_s2 .ir0.ibO._irails_isb_s1 .ijct.g_jY.ij1.abcc .ijct.g_jY.ij1.aabc ) endface 
+   sharp 9  ( .ir0.ibO._irails_isb_s1  .ijct.g_jY.ij1.abcc ) endsharp
+   sharp 9  ( .ir0.ibO._irails_isb_s2  .ijct.g_jY.ij1.aabc ) endsharp
+endmesh
+
+instance iconn  conn  surface Y  endinstance
+
+
+######   Level 2 Group: Complete Country Unit (Bundles rib3 + conn so both inherit transforms & color)  ########
+group country_unit
+  instance body       rib3  endinstance
+  instance connector  conn  endinstance
+endgroup
+
+
+######   Level 3 Groups: 3-Fold Symmetry Triplets (1 per Color Family)  ########
+
+## Yellow Family (ira, irb — ir0/iconn already rendered as prototype)
+group family_Y
+  instance c_ira  country_unit  rotate(-1 1 1)(120)  endinstance
+  instance c_irb  country_unit  rotate(-1 1 1)(240)  endinstance
+endgroup
+
+## Red Family (ir1, irc, ird)
+group family_R_base
+  instance c_ir1  country_unit                        endinstance
+  instance c_irc  country_unit  rotate(1 1 -1)(120)   endinstance
+  instance c_ird  country_unit  rotate(1 1 -1)(240)   endinstance
+endgroup
+
+## Green Family (ir2, ire, irf)
+group family_G_base
+  instance c_ir2  country_unit                        endinstance
+  instance c_ire  country_unit  rotate(1 -1 1)(120)   endinstance
+  instance c_irf  country_unit  rotate(1 -1 1)(240)   endinstance
+endgroup
+
+## Uniform/Blue Family (ir3, irg, irh)
+group family_U_base
+  instance c_ir3  country_unit                        endinstance
+  instance c_irg  country_unit  rotate(1 1 1)(120)    endinstance
+  instance c_irh  country_unit  rotate(1 1 1)(240)    endinstance
+endgroup
+
+
+######   Level 4 Group: Master Assembly (Applies Base Orientation & Inherited Surface Colors)  ########
+group all_ribbon_countries
+  instance inst_fam_Y  family_Y       surface Y                                        endinstance
+  instance inst_fam_R  family_R_base  surface R  rotate(1 1 0)(180) rotate(0 0 1)( 90) endinstance
+  instance inst_fam_G  family_G_base  surface G                     rotate(0 0 1)(180) endinstance
+  instance inst_fam_U  family_U_base  surface U  rotate(1 1 0)(180) rotate(0 0 1)(270) endinstance
+endgroup
+
+instance master_countries  all_ribbon_countries  endinstance
